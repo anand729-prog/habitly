@@ -5,10 +5,15 @@
 // ---------- Helpers ----------
 
 // YYYY-MM-DD in local time (not UTC — toISOString() is wrong before 5:30 AM in India).
-function todayStr(offsetDays) {
+// Brief helper: getDateString(daysAgo) — the streak and the chart both use it.
+function getDateString(daysAgo) {
   var d = new Date();
-  if (offsetDays) d.setDate(d.getDate() + offsetDays);
+  d.setDate(d.getDate() - (daysAgo || 0));
   return d.toLocaleDateString("en-CA");
+}
+
+function todayStr(offsetDays) {
+  return getDateString(-(offsetDays || 0));
 }
 
 // Last n date strings, oldest first, ending today.
@@ -20,7 +25,8 @@ function lastNDays(n) {
 
 // Current streak: consecutive completed days ending today (or yesterday,
 // so a habit done yesterday still shows its streak this morning).
-function currentStreak(completedDates) {
+// A missed day resets it to 0. Named calculateStreak per the Week 3 brief.
+function calculateStreak(completedDates) {
   var set = {};
   completedDates.forEach(function (d) { set[d] = true; });
   var streak = 0;
@@ -92,7 +98,7 @@ var countEl = document.getElementById("habits-count");
 function createHabitCard(habit) {
   var today = todayStr();
   var doneToday = habit.completedDates.indexOf(today) !== -1;
-  var streak = currentStreak(habit.completedDates);
+  var streak = calculateStreak(habit.completedDates);
   var last7 = habit.completedDates.filter(function (d) {
     return d >= todayStr(-6);
   }).length;
@@ -118,13 +124,82 @@ function createHabitCard(habit) {
   );
 }
 
+// ---------- Filters (Week 3) ----------
+// "all" | "done" | "pending". Kept in one variable so the selected filter
+// stays applied after add, complete or delete — every action re-renders
+// through renderHabits(), which reads this value.
+var currentFilter = "all";
+
+function visibleHabits() {
+  var today = todayStr();
+  if (currentFilter === "done") {
+    return habits.filter(function (h) { return h.completedDates.indexOf(today) !== -1; });
+  }
+  if (currentFilter === "pending") {
+    return habits.filter(function (h) { return h.completedDates.indexOf(today) === -1; });
+  }
+  return habits;
+}
+
+function renderFilters() {
+  document.querySelectorAll("[data-filter]").forEach(function (btn) {
+    var active = btn.getAttribute("data-filter") === currentFilter;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+
+document.getElementById("filters").addEventListener("click", function (e) {
+  var btn = e.target.closest("button[data-filter]");
+  if (!btn) return;
+  currentFilter = btn.getAttribute("data-filter");
+  renderHabits();
+});
+
+// ---------- Weekly chart (Week 3) ----------
+// One bar per day for the last 7 days: % of habits completed that day.
+// Plain CSS bars, no chart library. Today is highlighted.
+// With no habits every bar is 0% — never divide by zero.
+function renderChart() {
+  var chartEl = document.getElementById("weekly-chart");
+  var days = lastNDays(7);
+  var today = todayStr();
+  chartEl.innerHTML = days.map(function (dateStr) {
+    var done = habits.filter(function (h) {
+      return h.completedDates.indexOf(dateStr) !== -1;
+    }).length;
+    var pct = habits.length ? Math.round((done / habits.length) * 100) : 0;
+    var parts = dateStr.split("-").map(Number);
+    var dayName = new Date(parts[0], parts[1] - 1, parts[2])
+      .toLocaleDateString("en-US", { weekday: "short" });
+    var isToday = dateStr === today;
+    return (
+      '<div class="chart-col' + (isToday ? " today" : "") + '">' +
+        '<div class="chart-value">' + pct + "%</div>" +
+        '<div class="chart-track"><div class="chart-bar" style="height:' + pct + '%"></div></div>' +
+        '<div class="chart-label">' + dayName + (isToday ? " •" : "") + "</div>" +
+      "</div>"
+    );
+  }).join("");
+}
+
 function renderHabits() {
+  renderFilters();
+  renderChart();
+  var shown = visibleHabits();
   if (habits.length === 0) {
     listEl.innerHTML =
       '<div class="empty-state"><strong>No habits yet 🌱</strong>' +
       "Add your first habit above and start your streak today.</div>";
+  } else if (shown.length === 0) {
+    listEl.innerHTML =
+      '<div class="empty-state"><strong>Nothing here yet</strong>' +
+      (currentFilter === "done"
+        ? "No habit is done today — mark one done to see it here."
+        : "All habits are done today 🎉 — switch to All or Done today to see them.") +
+      "</div>";
   } else {
-    listEl.innerHTML = habits.map(createHabitCard).join("");
+    listEl.innerHTML = shown.map(createHabitCard).join("");
   }
   countEl.textContent = habits.length + (habits.length === 1 ? " habit" : " habits") + " · updated today";
   renderStats();
@@ -136,7 +211,7 @@ function renderStats() {
     return h.completedDates.indexOf(today) !== -1;
   }).length;
   var bestStreak = habits.reduce(function (max, h) {
-    return Math.max(max, currentStreak(h.completedDates));
+    return Math.max(max, calculateStreak(h.completedDates));
   }, 0);
   var weekDone = habits.reduce(function (sum, h) {
     return sum + h.completedDates.filter(function (d) { return d >= todayStr(-6); }).length;
