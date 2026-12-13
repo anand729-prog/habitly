@@ -1,604 +1,825 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light" />
-    <link rel="icon" href="data:," />
-    <title>Habitly — Week 3</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
-    <style>
-      :root {
-        --bg: #f6f6fb;
-        --card: #ffffff;
-        --ink: #23233a;
-        --muted: #6f6f8a;
-        --accent: #6c5ce7;
-        --accent-soft: #ece9fd;
-        --track: #eeeef6;
-        --border: #e6e6f2;
-        --flame: #e17055;
-        --green: #00b894;
-        --green-soft: #e0f7f1;
-        --red: #d63031;
-        --radius: 18px;
-      }
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="Habitly — a simple daily habit tracker with streaks, a weekly chart and dark mode." />
+<link rel="icon" href="data:," />
+<title>Habitly — Daily Habit Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+<script>
+  // Apply the saved theme (or the system preference) before first paint,
+  // so the page never flashes the wrong theme. app.js keeps the toggle
+  // button in sync and handles clicks.
+  (function () {
+    try {
+      var saved = localStorage.getItem("habitly-theme");
+      var theme = saved === "light" || saved === "dark"
+        ? saved
+        : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    } catch (e) { /* storage unavailable — the light theme stays */ }
+  })();
+</script>
+<style>
+/* ---------- Theme variables (Week 4) ----------
+   Every colour in the app comes from these variables, so dark mode is
+   one override block below — no hard-coded colours anywhere else. */
+:root {
+  --bg: #f6f6fb;
+  --card: #ffffff;
+  --ink: #23233a;
+  --muted: #6f6f8a;
+  --accent: #6c5ce7;
+  --accent-fill: #6c5ce7;   /* filled surfaces with white text on them */
+  --accent-soft: #ece9fd;
+  --track: #eeeef6;
+  --border: #e6e6f2;
+  --flame: #c8502e;         /* darker than Week 3 so it reads on its soft bg */
+  --flame-soft: #fdeee9;
+  --green: #00806a;         /* dark enough for white "Done today" text */
+  --red: #d63031;
+  --on-accent: #ffffff;     /* text on accent / green filled surfaces */
+  --chart-bar: #b9aef5;
+  --shadow-sm: 0 2px 10px rgba(35, 35, 58, 0.04);
+  --shadow-md: 0 2px 10px rgba(35, 35, 58, 0.08);
+  --radius: 18px;
+}
 
-      * { box-sizing: border-box; }
-      html { -webkit-text-size-adjust: 100%; }
+/* Dark theme — same variable names, darker values. */
+[data-theme="dark"] {
+  --bg: #14141d;
+  --card: #1e1e2a;
+  --ink: #f0f0f7;
+  --muted: #a8a8c0;
+  --accent: #9a8ff5;
+  --accent-fill: #5b4fd8;
+  --accent-soft: #2c2a4d;
+  --track: #2c2c3c;
+  --border: #33334a;
+  --flame: #ff9a7a;
+  --flame-soft: #3a241c;
+  --green: #00806a;
+  --red: #ff7070;
+  --on-accent: #ffffff;
+  --chart-bar: #6d63c9;
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
 
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--ink);
-        font-family: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
-        line-height: 1.5;
-      }
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
 
-      .wrap {
-        max-width: 1080px;
-        margin: 0 auto;
-        padding: 0 20px 48px;
-      }
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
 
-      /* ---------- Header ---------- */
-      header.site {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 16px 24px;
-        flex-wrap: wrap;
-        padding: 28px 0 22px;
-      }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+}
 
-      .brand h1 {
-        margin: 0;
-        font-size: 2rem;
-        font-weight: 900;
-        letter-spacing: -0.02em;
-        line-height: 1.1;
-      }
-      .brand h1 .dot { color: var(--accent); }
-      .brand p {
-        margin: 6px 0 0;
-        color: var(--muted);
-        font-size: 0.95rem;
-        font-weight: 600;
-        max-width: 42ch;
-      }
+/* Visible keyboard focus on everything interactive. */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 
-      nav.main {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        padding-top: 6px;
-      }
-      nav.main a {
-        display: inline-flex;
-        align-items: center;
-        min-height: 40px;
-        padding: 8px 18px;
-        border-radius: 999px;
-        color: var(--muted);
-        font-weight: 800;
-        font-size: 0.92rem;
-        text-decoration: none;
-      }
-      nav.main a:hover { background: var(--accent-soft); color: var(--accent); }
-      nav.main a.active { background: var(--accent); color: #fff; }
+/* Text for screen readers only (e.g. the habit-name label). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
-      /* ---------- Daily quote ---------- */
-      .quote {
-        background: var(--accent);
-        color: #fff;
-        border-radius: var(--radius);
-        padding: 20px 24px;
-        margin-bottom: 24px;
-        box-shadow: 0 2px 10px rgba(35, 35, 58, 0.08);
-      }
-      .quote .quote-label {
-        font-size: 0.78rem;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        opacity: 0.8;
-      }
-      .quote blockquote {
-        margin: 8px 0 4px;
-        font-size: 1.15rem;
-        font-weight: 800;
-        line-height: 1.4;
-      }
-      .quote cite {
-        font-style: normal;
-        font-weight: 700;
-        font-size: 0.9rem;
-        opacity: 0.85;
-      }
+/* Skip link — hidden until focused, then it appears at the top. */
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -48px;
+  z-index: 10;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: top 0.2s ease;
+}
 
-      /* ---------- Stat cards ---------- */
-      .stats {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 16px;
-        margin-bottom: 36px;
-      }
-      .stat {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 20px 22px;
-        box-shadow: 0 2px 10px rgba(35, 35, 58, 0.04);
-      }
-      .stat .value {
-        font-size: 1.9rem;
-        font-weight: 900;
-        line-height: 1.1;
-        letter-spacing: -0.01em;
-      }
-      .stat .value .unit { color: var(--accent); }
-      .stat .label {
-        margin-top: 4px;
-        color: var(--muted);
-        font-size: 0.88rem;
-        font-weight: 700;
-      }
+.skip-link:focus { top: 12px; }
 
-      /* ---------- Weekly chart (Week 3) ---------- */
-      .chart-card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 20px 22px;
-        margin-bottom: 36px;
-        box-shadow: 0 2px 10px rgba(35, 35, 58, 0.04);
-      }
-      .chart-card h2 {
-        margin: 0 0 4px;
-        font-size: 1.15rem;
-        font-weight: 900;
-      }
-      .chart-card > p {
-        margin: 0 0 16px;
-        color: var(--muted);
-        font-size: 0.88rem;
-        font-weight: 700;
-      }
-      .chart-bars {
-        display: flex;
-        gap: 10px;
-        align-items: stretch;
-      }
-      .chart-col {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        min-width: 0;
-      }
-      .chart-value {
-        font-size: 0.78rem;
-        font-weight: 800;
-        color: var(--muted);
-        margin-bottom: 6px;
-      }
-      .chart-col.today .chart-value { color: var(--accent); }
-      .chart-track {
-        width: 100%;
-        max-width: 52px;
-        height: 120px;
-        border-radius: 8px;
-        background: var(--track);
-        display: flex;
-        align-items: flex-end;
-        overflow: hidden;
-      }
-      .chart-bar {
-        width: 100%;
-        background: #b9aef5;
-        border-radius: 8px 8px 0 0;
-        min-height: 0;
-      }
-      .chart-col.today .chart-bar { background: var(--accent); }
-      .chart-label {
-        margin-top: 8px;
-        font-size: 0.82rem;
-        font-weight: 800;
-        color: var(--muted);
-      }
-      .chart-col.today .chart-label { color: var(--accent); }
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 20px 48px;
+}
 
-      /* ---------- Filters (Week 3) ---------- */
-      .filters {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-bottom: 16px;
-      }
-      .filter-btn {
-        min-height: 40px;
-        padding: 8px 18px;
-        border: 2px solid var(--border);
-        border-radius: 999px;
-        background: #fff;
-        color: var(--muted);
-        font: inherit;
-        font-weight: 800;
-        font-size: 0.9rem;
-        cursor: pointer;
-      }
-      .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
-      .filter-btn.active {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: #fff;
-      }
+/* ---------- Header ---------- */
+header.site {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  padding: 28px 0 22px;
+}
 
-      /* ---------- Add habit form ---------- */
-      .add-habit {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 20px 22px;
-        margin-bottom: 36px;
-        box-shadow: 0 2px 10px rgba(35, 35, 58, 0.04);
-      }
-      .add-habit h2 {
-        margin: 0 0 14px;
-        font-size: 1.15rem;
-        font-weight: 900;
-      }
-      .add-row {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-      .add-row input[type="text"] {
-        flex: 1 1 220px;
-        min-height: 44px;
-        padding: 10px 14px;
-        border: 2px solid var(--border);
-        border-radius: 12px;
-        font: inherit;
-        font-weight: 700;
-        color: var(--ink);
-        background: var(--bg);
-      }
-      .add-row input[type="text"]:focus {
-        outline: none;
-        border-color: var(--accent);
-        background: #fff;
-      }
-      .btn {
-        min-height: 44px;
-        padding: 10px 22px;
-        border: none;
-        border-radius: 999px;
-        background: var(--accent);
-        color: #fff;
-        font: inherit;
-        font-weight: 800;
-        cursor: pointer;
-      }
-      .btn:hover { filter: brightness(1.07); }
-      .emoji-picker {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-top: 12px;
-        flex-wrap: wrap;
-      }
-      .emoji-picker span {
-        color: var(--muted);
-        font-size: 0.88rem;
-        font-weight: 700;
-      }
-      .emoji-picker button {
-        width: 40px;
-        height: 40px;
-        border: 2px solid var(--border);
-        border-radius: 12px;
-        background: var(--bg);
-        font-size: 1.25rem;
-        cursor: pointer;
-        line-height: 1;
-      }
-      .emoji-picker button.selected {
-        border-color: var(--accent);
-        background: var(--accent-soft);
-      }
-      .form-message {
-        margin: 12px 0 0;
-        color: var(--red);
-        font-size: 0.9rem;
-        font-weight: 700;
-        min-height: 1.2em;
-      }
-      .form-message:empty { display: none; }
+.brand h1 {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
 
-      /* ---------- Habits ---------- */
-      .section-head {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 18px;
-      }
-      .section-head h2 {
-        margin: 0;
-        font-size: 1.45rem;
-        font-weight: 900;
-        letter-spacing: -0.01em;
-      }
-      .section-head span {
-        color: var(--muted);
-        font-size: 0.9rem;
-        font-weight: 700;
-      }
+.brand h1 .dot { color: var(--accent); }
 
-      .habits {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-      }
+.brand p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  max-width: 42ch;
+}
 
-      .habit {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 22px;
-        box-shadow: 0 2px 10px rgba(35, 35, 58, 0.04);
-        display: flex;
-        flex-direction: column;
-      }
+nav.main {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+}
 
-      .habit-top {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 12px;
-      }
+nav.main a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
 
-      .icon {
-        width: 48px;
-        height: 48px;
-        flex: none;
-        border-radius: 14px;
-        background: var(--accent-soft);
-        color: var(--accent);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.5rem;
-      }
+nav.main a:hover { color: var(--accent); }
 
-      .streak {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        background: #fdeee9;
-        color: var(--flame);
-        font-size: 0.8rem;
-        font-weight: 800;
-        padding: 5px 10px;
-        border-radius: 999px;
-        white-space: nowrap;
-      }
+nav.main a.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 
-      .habit h3 {
-        margin: 14px 0 4px;
-        font-size: 1.12rem;
-        font-weight: 800;
-      }
-      .habit p {
-        margin: 0;
-        color: var(--muted);
-        font-size: 0.92rem;
-        font-weight: 600;
-      }
+/* Dark-mode toggle — an icon-only button, so it has an aria-label. */
+.theme-toggle {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
 
-      .progress-meta {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        margin-top: auto;
-        padding-top: 18px;
-        font-size: 0.82rem;
-        font-weight: 800;
-        color: var(--muted);
-      }
-      .progress-meta .pct { color: var(--accent); font-size: 0.9rem; }
+.theme-toggle:hover { border-color: var(--accent); }
 
-      .bar {
-        margin-top: 7px;
-        height: 9px;
-        border-radius: 999px;
-        background: var(--track);
-        overflow: hidden;
-      }
-      .bar > div {
-        height: 100%;
-        border-radius: 999px;
-        background: var(--accent);
-      }
+.theme-toggle:active { transform: scale(0.94); }
 
-      .habit-actions {
-        display: flex;
-        gap: 8px;
-        margin-top: 16px;
-      }
-      .complete-btn {
-        flex: 1;
-        min-height: 40px;
-        border: 2px solid var(--accent);
-        border-radius: 999px;
-        background: #fff;
-        color: var(--accent);
-        font: inherit;
-        font-weight: 800;
-        font-size: 0.9rem;
-        cursor: pointer;
-      }
-      .complete-btn.done {
-        background: var(--green);
-        border-color: var(--green);
-        color: #fff;
-      }
-      .delete-btn {
-        min-height: 40px;
-        width: 44px;
-        border: 2px solid var(--border);
-        border-radius: 999px;
-        background: #fff;
-        color: var(--muted);
-        font-size: 1.05rem;
-        cursor: pointer;
-      }
-      .delete-btn:hover { border-color: var(--red); color: var(--red); }
+/* ---------- Daily quote ---------- */
+.quote {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-md);
+}
 
-      .empty-state {
-        grid-column: 1 / -1;
-        background: var(--card);
-        border: 1px dashed var(--border);
-        border-radius: var(--radius);
-        padding: 36px 22px;
-        text-align: center;
-        color: var(--muted);
-        font-weight: 700;
-      }
-      .empty-state strong {
-        display: block;
-        color: var(--ink);
-        font-size: 1.15rem;
-        font-weight: 900;
-        margin-bottom: 4px;
-      }
+.quote .quote-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
 
-      /* ---------- Footer ---------- */
-      footer.site {
-        margin-top: 44px;
-        padding-top: 20px;
-        border-top: 1px solid var(--border);
-        color: var(--muted);
-        font-size: 0.88rem;
-        font-weight: 600;
-        text-align: center;
-      }
+.quote blockquote {
+  margin: 8px 0 4px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
 
-      /* ---------- Responsive ---------- */
-      @media (max-width: 820px) {
-        .habits { grid-template-columns: repeat(2, 1fr); }
-        .stats { grid-template-columns: repeat(2, 1fr); }
-      }
+.quote cite {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
 
-      @media (max-width: 520px) {
-        .habits { grid-template-columns: 1fr; }
-        .wrap { padding: 0 16px 40px; }
-        header.site { padding-top: 22px; }
-        .brand h1 { font-size: 1.75rem; }
-        nav.main a { padding: 8px 14px; }
-      }
-    </style>
-  </head>
-  <body>
-    <div class="wrap">
+/* ---------- Stat cards ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 36px;
+}
 
-      <header class="site">
-        <div class="brand">
-          <h1>Habitly<span class="dot">.</span></h1>
-          <p>by Anand Sharma — a habit tracker you can actually use every day.</p>
-        </div>
-        <nav class="main" aria-label="Main">
-          <a href="#today" class="active">Today</a>
-          <a href="#habits">Habits</a>
-          <a href="#progress">Progress</a>
-        </nav>
-      </header>
+.stat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-sm);
+}
 
-      <main>
-        <!-- Daily quote -->
-        <section class="quote" id="quote-card" aria-label="Daily quote">
-          <div class="quote-label">Quote of the day</div>
-          <blockquote id="quote-text">Loading...</blockquote>
-          <cite id="quote-author"></cite>
-        </section>
+.stat .value {
+  font-size: 1.9rem;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
 
-        <!-- Summary stats -->
-        <section class="stats" id="today" aria-label="Summary">
-          <div class="stat">
-            <div class="value" id="stat-active">0</div>
-            <div class="label">Active habits</div>
-          </div>
-          <div class="stat">
-            <div class="value" id="stat-streak">0 <span class="unit">day</span></div>
-            <div class="label">Best streak</div>
-          </div>
-          <div class="stat">
-            <div class="value" id="stat-done">0 / 0</div>
-            <div class="label">Done today</div>
-          </div>
-          <div class="stat">
-            <div class="value" id="stat-week">0<span class="unit">%</span></div>
-            <div class="label">This week</div>
-          </div>
-        </section>
+.stat .value .unit { color: var(--accent); }
 
-        <!-- Weekly chart -->
-        <section class="chart-card" aria-labelledby="chart-heading">
-          <h2 id="chart-heading">This week at a glance</h2>
-          <p>Share of habits completed each day, last 7 days — today is highlighted.</p>
-          <div class="chart-bars" id="weekly-chart"></div>
-        </section>
+.stat .label {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
 
-        <!-- Add a habit -->
-        <section class="add-habit" aria-labelledby="add-heading">
-          <h2 id="add-heading">Add a new habit</h2>
-          <form id="add-form">
-            <div class="add-row">
-              <input type="text" id="habit-name" placeholder="e.g. Meditate for 10 minutes" maxlength="60" autocomplete="off" />
-              <button class="btn" type="submit">Add habit</button>
-            </div>
-            <div class="emoji-picker" id="emoji-picker" aria-label="Pick an emoji">
-              <span>Pick an emoji:</span>
-              <button type="button" data-emoji="🏃" class="selected" aria-label="Running">🏃</button>
-              <button type="button" data-emoji="📖" aria-label="Reading">📖</button>
-              <button type="button" data-emoji="💧" aria-label="Water">💧</button>
-              <button type="button" data-emoji="💻" aria-label="Coding">💻</button>
-              <button type="button" data-emoji="🌙" aria-label="Sleep">🌙</button>
-              <button type="button" data-emoji="🧘" aria-label="Meditation">🧘</button>
-              <button type="button" data-emoji="🥗" aria-label="Healthy food">🥗</button>
-              <button type="button" data-emoji="🎵" aria-label="Music">🎵</button>
-            </div>
-            <p class="form-message" id="form-message" role="status"></p>
-          </form>
-        </section>
+/* ---------- Weekly chart (Week 3) ---------- */
+.chart-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  margin-bottom: 36px;
+  box-shadow: var(--shadow-sm);
+}
 
-        <!-- Habit cards -->
-        <section id="habits" aria-labelledby="habits-heading">
-          <div class="section-head">
-            <h2 id="habits-heading">Your habits</h2>
-            <span id="habits-count"></span>
-          </div>
+.chart-card h2 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  font-weight: 900;
+}
 
-          <div class="filters" id="filters" role="group" aria-label="Filter habits">
-            <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">All</button>
-            <button type="button" class="filter-btn" data-filter="done" aria-pressed="false">Done today</button>
-            <button type="button" class="filter-btn" data-filter="pending" aria-pressed="false">Pending</button>
-          </div>
+.chart-card > p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
 
-          <div class="habits" id="progress">
-            <!-- Cards are drawn by app.js -->
-          </div>
-        </section>
-      </main>
+.chart-bars {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
 
-      <footer class="site">
-        Habitly — Week 3: streaks, weekly chart &amp; filters, built with plain HTML, CSS &amp; JavaScript.
-      </footer>
+.chart-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
 
+.chart-value {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.chart-col.today .chart-value { color: var(--accent); }
+
+.chart-track {
+  width: 100%;
+  max-width: 52px;
+  height: 120px;
+  border-radius: 8px;
+  background: var(--track);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.chart-bar {
+  width: 100%;
+  background: var(--chart-bar);
+  border-radius: 8px 8px 0 0;
+  min-height: 0;
+}
+
+.chart-col.today .chart-bar { background: var(--accent); }
+
+.chart-label {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.chart-col.today .chart-label { color: var(--accent); }
+
+/* ---------- Filters (Week 3) ---------- */
+.filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.filter-btn {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.filter-btn.active {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+/* ---------- Add habit form ---------- */
+.add-habit {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  margin-bottom: 36px;
+  box-shadow: var(--shadow-sm);
+}
+
+.add-habit h2 {
+  margin: 0 0 14px;
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.add-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.add-row input[type="text"] {
+  flex: 1 1 220px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+.add-row input[type="text"]:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--card);
+}
+
+.btn {
+  min-height: 44px;
+  padding: 10px 22px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn:hover { filter: brightness(1.07); }
+
+.emoji-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.emoji-picker span {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.emoji-picker button {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 1.25rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.emoji-picker button.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.form-message {
+  margin: 12px 0 0;
+  color: var(--red);
+  font-size: 0.9rem;
+  font-weight: 700;
+  min-height: 1.2em;
+}
+
+.form-message:empty { display: none; }
+
+/* ---------- Habits ---------- */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.section-head span {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.habits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.habit {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+}
+
+.habit-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.icon {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--flame-soft);
+  color: var(--flame);
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.habit h3 {
+  margin: 14px 0 4px;
+  font-size: 1.12rem;
+  font-weight: 800;
+}
+
+.habit p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: auto;
+  padding-top: 18px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.progress-meta .pct { color: var(--accent); font-size: 0.9rem; }
+
+.bar {
+  margin-top: 7px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.bar > div {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.habit-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.complete-btn {
+  flex: 1;
+  min-height: 44px;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.complete-btn.done {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--on-accent);
+}
+
+.delete-btn {
+  min-height: 44px;
+  width: 44px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.delete-btn:hover { border-color: var(--red); color: var(--red); }
+
+.empty-state {
+  grid-column: 1 / -1;
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 36px 22px;
+  text-align: center;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.empty-state strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+
+footer.site {
+  margin-top: 44px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---------- Animations (Week 4) ----------
+   Theme changes fade instead of snapping, bars fill smoothly, and a
+   newly added habit slides in. */
+body,
+.stat,
+.chart-card,
+.habit,
+.add-habit,
+.quote,
+.empty-state,
+.filter-btn,
+.btn,
+.complete-btn,
+.delete-btn,
+.theme-toggle,
+.emoji-picker button,
+.add-row input[type="text"] {
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.bar > div { transition: width 0.5s ease, background-color 0.3s ease; }
+
+.chart-bar { transition: height 0.5s ease, background-color 0.3s ease; }
+
+.btn:active,
+.complete-btn:active,
+.filter-btn:active { transform: scale(0.97); }
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+main { animation: fade-in 0.4s ease both; }
+
+/* Only the habit that was just added animates in (app.js adds the class). */
+.habit-new { animation: card-in 0.4s ease both; }
+
+/* A habit being deleted slides out before app.js removes it. */
+.habit-leaving {
+  opacity: 0;
+  transform: translateX(24px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 820px) {
+  .habits { grid-template-columns: repeat(2, 1fr); }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 520px) {
+  .habits { grid-template-columns: 1fr; }
+  .wrap { padding: 0 16px 40px; }
+  header.site { padding: 20px 0 18px; }
+  .brand h1 { font-size: 1.75rem; }
+  .add-row .btn { flex: 1 1 100%; }
+  .quote blockquote { font-size: 1.05rem; }
+  .stat .value { font-size: 1.6rem; }
+  .chart-track { height: 100px; }
+}
+
+/* ---------- Reduced motion ----------
+   If the user prefers reduced motion, every animation and transition
+   becomes (near-)instant. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#today">Skip to your habits</a>
+<div class="wrap">
+<header class="site">
+  <div class="brand">
+    <h1>Habitly<span class="dot">.</span></h1>
+    <p>by Anand Sharma — a habit tracker you can actually use every day.</p>
+  </div>
+  <nav class="main" aria-label="Main navigation">
+    <a href="#today" class="active">Today</a>
+    <a href="#habits">Habits</a>
+    <a href="#progress">Progress</a>
+  </nav>
+  <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">🌙</button>
+</header>
+<main>
+
+<!-- Daily quote -->
+<section class="quote" id="quote-card" aria-label="Daily quote">
+  <div class="quote-label">Quote of the day</div>
+  <blockquote id="quote-text">Loading...</blockquote>
+  <cite id="quote-author"></cite>
+</section>
+
+<!-- Summary stats -->
+<section class="stats" id="today" aria-label="Summary">
+  <div class="stat">
+    <div class="value" id="stat-active">0</div>
+    <div class="label">Active habits</div>
+  </div>
+  <div class="stat">
+    <div class="value" id="stat-streak">0 <span class="unit">day</span></div>
+    <div class="label">Best streak</div>
+  </div>
+  <div class="stat">
+    <div class="value" id="stat-done">0 / 0</div>
+    <div class="label">Done today</div>
+  </div>
+  <div class="stat">
+    <div class="value" id="stat-week">0<span class="unit">%</span></div>
+    <div class="label">This week</div>
+  </div>
+</section>
+
+<!-- Weekly chart -->
+<section class="chart-card" aria-labelledby="chart-heading">
+  <h2 id="chart-heading">This week at a glance</h2>
+  <p>Share of habits completed each day, last 7 days — today is highlighted.</p>
+  <div class="chart-bars" id="weekly-chart"></div>
+</section>
+
+<!-- Add a habit -->
+<section class="add-habit" aria-labelledby="add-heading">
+  <h2 id="add-heading">Add a new habit</h2>
+  <form id="add-form">
+    <div class="add-row">
+      <label class="visually-hidden" for="habit-name">Habit name</label>
+      <input type="text" id="habit-name" placeholder="e.g. Meditate for 10 minutes" maxlength="60" autocomplete="off" />
+      <button class="btn" type="submit">Add habit</button>
     </div>
-    <script src="app.js"></script>
-  </body>
+    <div class="emoji-picker" id="emoji-picker" role="group" aria-label="Pick an emoji">
+      <span>Pick an emoji:</span>
+      <button type="button" data-emoji="🏃" class="selected" aria-label="Running" aria-pressed="true">🏃</button>
+      <button type="button" data-emoji="📖" aria-label="Reading" aria-pressed="false">📖</button>
+      <button type="button" data-emoji="💧" aria-label="Water" aria-pressed="false">💧</button>
+      <button type="button" data-emoji="💻" aria-label="Coding" aria-pressed="false">💻</button>
+      <button type="button" data-emoji="🌙" aria-label="Sleep" aria-pressed="false">🌙</button>
+      <button type="button" data-emoji="🧘" aria-label="Meditation" aria-pressed="false">🧘</button>
+      <button type="button" data-emoji="🥗" aria-label="Healthy food" aria-pressed="false">🥗</button>
+      <button type="button" data-emoji="🎵" aria-label="Music" aria-pressed="false">🎵</button>
+    </div>
+    <p class="form-message" id="form-message" role="status"></p>
+  </form>
+</section>
+
+<!-- Habit cards -->
+<section id="habits" aria-labelledby="habits-heading">
+  <div class="section-head">
+    <h2 id="habits-heading">Your habits</h2>
+    <span id="habits-count"></span>
+  </div>
+  <div class="filters" id="filters" role="group" aria-label="Filter habits">
+    <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">All</button>
+    <button type="button" class="filter-btn" data-filter="done" aria-pressed="false">Done today</button>
+    <button type="button" class="filter-btn" data-filter="pending" aria-pressed="false">Pending</button>
+  </div>
+  <div class="habits" id="progress">
+    <!-- Cards are drawn by app.js -->
+  </div>
+</section>
+
+</main>
+<footer class="site">
+  Habitly — dark mode, animations &amp; polish, built with plain HTML, CSS &amp; JavaScript.
+</footer>
+</div>
+<script src="app.js"></script>
+</body>
 </html>
